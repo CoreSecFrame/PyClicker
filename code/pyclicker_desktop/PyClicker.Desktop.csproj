@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>PyClicker</AssemblyName>
+    <Version>1.2.0</Version>
+    <AvaloniaVersion>11.3.23</AvaloniaVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../pyclicker_free/Actions.cs;../pyclicker_free/SavedMacro.cs;../pyclicker_free/MacroDraft.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../pyclicker_free/Workflow/WorkflowModels.cs;../pyclicker_free/Workflow/WorkflowEngine.cs" Link="Shared/Workflow/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../python_ver/icon.png" Link="Assets/icon.png" />
+  </ItemGroup>
+</Project>

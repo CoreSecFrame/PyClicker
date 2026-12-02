@@ -60,7 +60,7 @@ namespace PyClickerRecorder
                     NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_WHEEL, 0, 0, (uint)scroll.Amount, IntPtr.Zero);
                     break;
 
-                case KeyAction key:
+                case KeyAction key when key.Key is >= 0 and <= byte.MaxValue:
                     if (key.State.ToLower() == "press")
                     {
                         PressModifiers(key.Modifiers, true);

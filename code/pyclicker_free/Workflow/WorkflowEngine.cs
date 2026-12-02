@@ -6,11 +6,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 
 namespace PyClickerRecorder.Workflow
 {
-    public class WorkflowEngine
+    public partial class WorkflowEngine
     {
         private readonly Player _player;
         private readonly Dictionary<string, CancellationTokenSource> _runningWorkflows;
@@ -18,7 +17,7 @@ namespace PyClickerRecorder.Workflow
         private readonly Random _random;
         private string _lastActiveWindowTitle = "";
 
-        public event EventHandler<WorkflowStatusEventArgs> WorkflowStatusChanged;
+        public event EventHandler<WorkflowStatusEventArgs>? WorkflowStatusChanged;
 
         public WorkflowEngine(Player player)
         {
@@ -35,7 +34,7 @@ namespace PyClickerRecorder.Workflow
                 throw new InvalidOperationException($"Workflow '{workflow.Name}' is already running.");
             }
 
-            var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             _runningWorkflows[workflow.Id] = cts;
 
             var context = new WorkflowExecutionContext(workflow)
@@ -61,10 +60,7 @@ namespace PyClickerRecorder.Workflow
             {
                 // Filter out blocks that are contained in loops or conditionals for main flow execution
                 var mainFlowBlocks = workflow.Blocks
-                    .Where(block => !block.NextBlocks.Any(nb => 
-                        nb == "__LOOP_CONTAINED__" || 
-                        nb == "__CONDITIONAL_TRUE_CONTAINED__" || 
-                        nb == "__CONDITIONAL_FALSE_CONTAINED__"))
+                    .Where(block => !IsBlockContained(block))
                     .ToList();
 
                 // Check if main flow blocks have proper sequential connections
@@ -91,6 +87,7 @@ namespace PyClickerRecorder.Workflow
                     await ExecuteBlockAsync(context, startBlock, cts.Token);
                 }
 
+                cts.Token.ThrowIfCancellationRequested();
                 OnWorkflowStatusChanged(new WorkflowStatusEventArgs(workflow.Id, WorkflowStatus.Completed, null));
             }
             catch (OperationCanceledException)
@@ -112,6 +109,7 @@ namespace PyClickerRecorder.Workflow
 
         private async Task ExecuteBlockAsync(WorkflowExecutionContext context, WorkflowBlock block, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!block.IsEnabled)
             {
                 await ExecuteNextBlocks(context, block, cancellationToken);
@@ -345,7 +343,9 @@ namespace PyClickerRecorder.Workflow
                         var conditionBlock = new ConditionalBlock
                         {
                             ConditionType = loopBlock.ExitCondition,
-                            ConditionValue = loopBlock.ExitConditionValue
+                            LeftSource = VariableSource.Clipboard,
+                            RightSource = VariableSource.Value,
+                            RightStaticValue = loopBlock.ExitConditionValue
                         };
                         
                         if (await EvaluateCondition(context, conditionBlock))
@@ -361,6 +361,9 @@ namespace PyClickerRecorder.Workflow
 
         private async Task ExecuteLoopBlocks(WorkflowExecutionContext context, List<string> blockIds, CancellationToken cancellationToken)
         {
+            // A loop body without delays must still allow the UI to cancel it.
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var blockId in blockIds)
             {
                 var block = context.Workflow.Blocks.FirstOrDefault(b => b.Id == blockId);
@@ -420,8 +423,8 @@ namespace PyClickerRecorder.Workflow
             }
             System.Diagnostics.Debug.WriteLine($"Switch value resolved: '{switchValue}' from {switchCaseBlock.SwitchSource}");
 
-            SwitchCase matchedCase = null;
-            SwitchCase defaultCase = null;
+            SwitchCase? matchedCase = null;
+            SwitchCase? defaultCase = null;
 
             // Find matching case or default case
             foreach (var switchCase in switchCaseBlock.Cases)
@@ -455,7 +458,7 @@ namespace PyClickerRecorder.Workflow
             }
 
             // Use matched case or default case
-            SwitchCase executionCase = matchedCase ?? defaultCase;
+            SwitchCase? executionCase = matchedCase ?? defaultCase;
             
             if (executionCase != null)
             {
@@ -608,7 +611,7 @@ namespace PyClickerRecorder.Workflow
         }
         
         // Unified method to get conditional values consistently
-        private async Task<string> GetConditionalValue(WorkflowExecutionContext context, VariableSource source, string value, string staticValue)
+        private async Task<string> GetConditionalValue(WorkflowExecutionContext context, VariableSource source, string value, string? staticValue)
         {
             try
             {
@@ -738,92 +741,6 @@ namespace PyClickerRecorder.Workflow
         }
 
 
-        private async Task<string> GetClipboardTextAsync()
-        {
-            string clipboardText = "";
-            
-            try
-            {
-                // Try direct access first (if we're already on UI thread)
-                if (System.Windows.Forms.Application.OpenForms.Count > 0)
-                {
-                    var mainForm = System.Windows.Forms.Application.OpenForms[0];
-                    if (mainForm.InvokeRequired)
-                    {
-                        // Invoke on UI thread
-                        clipboardText = (string)mainForm.Invoke(new Func<string>(() =>
-                        {
-                            try
-                            {
-                                if (Clipboard.ContainsText())
-                                {
-                                    return Clipboard.GetText();
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"Clipboard access error (UI thread): {ex.Message}");
-                            }
-                            return "";
-                        }));
-                    }
-                    else
-                    {
-                        // We're already on UI thread
-                        if (Clipboard.ContainsText())
-                        {
-                            clipboardText = Clipboard.GetText();
-                        }
-                    }
-                }
-                else
-                {
-                    // Fallback to Task.Run if no forms available
-                    clipboardText = await Task.Run(() =>
-                    {
-                        try
-                        {
-                            if (Clipboard.ContainsText())
-                            {
-                                return Clipboard.GetText();
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"Clipboard access error (background thread): {ex.Message}");
-                        }
-                        return "";
-                    });
-                }
-                
-                System.Diagnostics.Debug.WriteLine($"Clipboard retrieved successfully: '{clipboardText}'");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"GetClipboardTextAsync error: {ex.Message}");
-                clipboardText = "";
-            }
-            
-            return clipboardText;
-        }
-
-        private string? GetActiveWindowTitle()
-        {
-            try
-            {
-                var activeWindow = NativeMethods.GetForegroundWindow();
-                if (activeWindow != IntPtr.Zero)
-                {
-                    return NativeMethods.GetWindowText(activeWindow);
-                }
-            }
-            catch
-            {
-                // Window title access can fail
-            }
-            return null;
-        }
-
         public void StopWorkflow(string workflowId)
         {
             if (_runningWorkflows.TryGetValue(workflowId, out var cts))
@@ -837,7 +754,7 @@ namespace PyClickerRecorder.Workflow
             return _runningWorkflows.ContainsKey(workflowId);
         }
 
-        public WorkflowExecutionContext GetExecutionContext(string workflowId)
+        public WorkflowExecutionContext? GetExecutionContext(string workflowId)
         {
             _executionContexts.TryGetValue(workflowId, out var context);
             return context;
@@ -884,9 +801,9 @@ namespace PyClickerRecorder.Workflow
     {
         public string WorkflowId { get; }
         public WorkflowStatus Status { get; }
-        public Exception Exception { get; }
+        public Exception? Exception { get; }
 
-        public WorkflowStatusEventArgs(string workflowId, WorkflowStatus status, Exception exception)
+        public WorkflowStatusEventArgs(string workflowId, WorkflowStatus status, Exception? exception)
         {
             WorkflowId = workflowId;
             Status = status;

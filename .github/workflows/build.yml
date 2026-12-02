@@ -1,0 +1,105 @@
+name: Build PyClicker Free
+
+on:
+  pull_request:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {rid: win-x64, runner: windows-2022, asset: PyClicker.-.Free.exe}
+          - {rid: linux-x64, runner: ubuntu-24.04, asset: PyClicker-linux-x64.tar.gz}
+          - {rid: linux-arm64, runner: ubuntu-24.04-arm, asset: PyClicker-linux-arm64.tar.gz}
+          - {rid: osx-x64, runner: macos-15-intel, asset: PyClicker-macos-x64.zip}
+          - {rid: osx-arm64, runner: macos-15, asset: PyClicker-macos-arm64.zip}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Extract version from release tag
+        id: version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$TAG" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)([-+].*)?$ ]]; then
+            printf 'number=%s\n' "${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run existing macro regression tests
+        if: matrix.rid == 'win-x64'
+        run: dotnet run --project code/pyclicker_free.Tests -c Release
+
+      - name: Package Windows executable
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          $versionArgs = @()
+          if ($env:VERSION) { $versionArgs += "-p:Version=$env:VERSION" }
+          dotnet publish code/pyclicker_free/PyClickerRecorderFree.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true @versionArgs -o publish-win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path artifacts -Force | Out-Null
+          Copy-Item 'publish-win/PyClicker - Free.exe' "artifacts/$env:ASSET"
+          $app = Start-Process -FilePath "artifacts/$env:ASSET" -ArgumentList '--version' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { exit $app.ExitCode }
+
+      - name: Package Linux or macOS application
+        if: matrix.rid != 'win-x64'
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ steps.version.outputs.number }}
+        run: code/pyclicker_desktop/packaging/package.sh "$RID" artifacts "$VERSION"
+
+      - name: Verify Linux release archive
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+          RID: ${{ matrix.rid }}
+        run: |
+          mkdir -p smoke-test
+          tar -xzf "artifacts/$ASSET" -C smoke-test
+          if [[ "$RID" == linux-arm64 ]]; then
+            readelf -h smoke-test/PyClicker/PyClicker | grep -q AArch64
+          else
+            readelf -h smoke-test/PyClicker/PyClicker | grep -q X86-64
+          fi
+          smoke-test/PyClicker/PyClicker --version
+
+      - name: Test global recording and playback on X11
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool xterm libxtst6 libx11-xcb1 libice6 libsm6 libfontconfig1
+          xvfb-run -a -s '-screen 0 1280x800x24' code/pyclicker_desktop/packaging/smoke-linux.sh smoke-test/PyClicker/PyClicker
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pyclicker-${{ matrix.rid }}
+          path: artifacts/${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
