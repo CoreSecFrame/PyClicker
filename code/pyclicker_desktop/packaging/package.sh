@@ -13,11 +13,10 @@ mkdir -p "$artifacts"
 artifacts=$(cd -- "$artifacts" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-arguments=()
-if [[ -n "$version" ]]; then arguments+=("-p:Version=$version"); fi
-
-dotnet publish "$project_dir/PyClicker.Desktop.csproj" -c Release -r "$rid" \
-  --self-contained true "${arguments[@]}" -o "$work/PyClicker"
+publish=(dotnet publish "$project_dir/PyClicker.Desktop.csproj" -c Release -r "$rid"
+  --self-contained true -o "$work/PyClicker")
+if [[ -n "$version" ]]; then publish+=("-p:Version=$version"); fi
+"${publish[@]}"
 if [[ "$rid" == linux-* ]]; then
   tar -czf "$artifacts/PyClicker-$rid.tar.gz" -C "$work" PyClicker
   exit
