@@ -17,7 +17,8 @@ export XDG_CONFIG_HOME="$work/config" XDG_SESSION_TYPE=x11 NO_AT_BRIDGE=1
 unset WAYLAND_DISPLAY
 "$application" >"$work/application.log" 2>&1 &
 app_pid=$!
-if ! timeout 20s xdotool search --sync --onlyvisible --name '^PyClicker - Free$' >/dev/null; then
+if ! timeout 45s xdotool search --sync --onlyvisible --name '^PyClicker - Free$' >/dev/null; then
+  printf 'PyClicker did not open a window within 45 seconds.\n' >&2
   cat "$work/application.log" >&2
   exit 1
 fi

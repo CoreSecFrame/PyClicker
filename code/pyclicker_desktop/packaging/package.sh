@@ -16,6 +16,10 @@ trap 'rm -rf -- "$work"' EXIT
 publish=(dotnet publish "$project_dir/PyClicker.Desktop.csproj" -c Release -r "$rid"
   --self-contained true -o "$work/PyClicker")
 if [[ -n "$version" ]]; then publish+=("-p:Version=$version"); fi
+if [[ "$rid" == osx-* ]]; then
+  # Put managed assemblies inside the executable so codesign sees only native code in Contents/MacOS.
+  publish+=("-p:PublishSingleFile=true" "-p:CopyOutputSymbolsToPublishDirectory=false")
+fi
 "${publish[@]}"
 if [[ "$rid" == linux-* ]]; then
   tar -czf "$artifacts/PyClicker-$rid.tar.gz" -C "$work" PyClicker
