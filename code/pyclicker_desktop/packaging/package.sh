@@ -29,10 +29,13 @@ fi
 bundle="$work/PyClicker.app"
 mkdir -p "$bundle/Contents/Resources"
 mv "$work/PyClicker" "$bundle/Contents/MacOS"
-version=$("$bundle/Contents/MacOS/PyClicker" --version)
+if [[ -z "$version" ]]; then
+  version=$(dotnet msbuild "$project_dir/PyClicker.Desktop.csproj" -nologo -getProperty:Version)
+fi
+bundle_version=${version%%[-+]*}
 cp "$project_dir/packaging/Info.plist" "$bundle/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$bundle/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$bundle/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $bundle_version" "$bundle/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $bundle_version" "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
 
 iconset="$work/PyClicker.iconset"
@@ -49,8 +52,8 @@ while IFS= read -r -d '' library; do
 done < <(find "$bundle/Contents/MacOS" -type f -name '*.dylib' -print0)
 codesign --force --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"
-"$bundle/Contents/MacOS/PyClicker" --version
 arch=${rid#osx-}
 if [[ "$arch" == x64 ]]; then arch=x86_64; fi
 lipo "$bundle/Contents/MacOS/PyClicker" -verify_arch "$arch"
+if [[ "$(uname -m)" == "$arch" ]]; then "$bundle/Contents/MacOS/PyClicker" --version; fi
 ditto -c -k --keepParent "$bundle" "$artifacts/PyClicker-macos-${rid#osx-}.zip"
