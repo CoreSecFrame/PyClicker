@@ -24,5 +24,10 @@ To transfer existing Windows macros and workflows, copy `%APPDATA%\PyClickerReco
 
 - Windows Free uses WinForms in `code/pyclicker_free`. Linux and macOS use Avalonia in `code/pyclicker_desktop` and share the Free edition's macro and workflow models and workflow engine.
 - Build the native Linux or macOS download with `code/pyclicker_desktop/packaging/package.sh <rid> artifacts`. Select `linux-x64`, `linux-arm64`, `osx-x64`, or `osx-arm64` and build on the corresponding operating system with the .NET 10 SDK. macOS packaging uses the system signing and bundle tools.
-- The build workflow packages all five targets on pull requests. When a release or prerelease is published, the release workflow builds its tag and attaches all five packages plus `SHA256SUMS.txt` after the matrix succeeds.
-- To make the assets available as soon as the release goes live, push the tag, create a draft for that tag, and run **Publish PyClicker Free binaries** with the tag and **Publish the draft after all files have uploaded** selected. This path also supports repositories with immutable releases. Leave the option off to attach the files and keep the release in draft. Use a tag that contains the release workflows and packaging code.
+- **Build PyClicker Free** packages all five targets on pull requests and can also be run manually from Actions. The resulting packages are available as workflow artifacts.
+- When a release or prerelease is published, **Publish PyClicker Free binaries** checks its attachments. If it needs packages, it builds the release tag and uploads all five packages plus `SHA256SUMS.txt` after the matrix succeeds.
+- To make the packages available as soon as the release goes live, push a tag containing the build and release workflows, create a draft for that tag, and run **Publish PyClicker Free binaries** with **Publish the draft after all files have uploaded** selected. Use this sequence for immutable releases. Leave the option off to prepare a draft for manual publication.
+
+## Website
+
+[PyClicker on GitHub Pages](https://coresecframe.github.io/PyClicker/) is published automatically from the root of `main`. The downloads section checks public GitHub Releases and links to the latest published stable package for each platform. Existing downloads stay available while a new release is being built. Release notes and prereleases are linked through GitHub Releases.

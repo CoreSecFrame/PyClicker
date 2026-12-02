@@ -4,17 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PyClicker - Effortless Automation</title>
-  <link rel="icon" type="image/svg" href="assets/icon.svg">
+  <title>PyClicker Free – Macro Recorder for Windows, Linux and macOS</title>
+  <meta name="description" content="Record and replay mouse and keyboard macros with PyClicker Free. Download for Windows, Linux, and macOS.">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
-<body>
+<body id="top">
   <nav class="navbar">
-    <div class="logo" onclick="window.location.href = '#'" onmouseover="this.style.cursor = 'pointer'">PyClicker</div>
+    <a class="logo" href="#top">PyClicker</a>
     <ul class="nav-links">
+      <li><a href="#downloads">Downloads</a></li>
       <li><a href="#features">Features</a></li>
       <li><a href="#how-it-works">How It Works</a></li>
       <li><a href="#contact">Contact</a></li>
@@ -24,21 +26,15 @@
   <header class="hero">
     <div class="hero-content">
       <h1>Automate Your Repetitive Tasks</h1>
-      <p>Free, open-source macro and auto-clicker software for Windows, Linux, and macOS. Record, configure, and replay repetitive tasks
-        without needing to save the macro first.</p>
+      <p>Record and replay mouse and keyboard macros, schedule recurring tasks, and build workflows with PyClicker Free for Windows, Linux, and macOS.</p>
 
-      <div class="hero-buttons" style="margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem;">
-        <a class="btn btn-primary"
-          href="https://github.com/CoreSecFrame/PyClicker/releases/latest/download/PyClicker.-.Free.exe"
-          download>
-          <i class="fab fa-windows"></i> Download for Windows
-        </a>
-        <a class="btn btn-secondary" href="https://github.com/CoreSecFrame/PyClicker/releases"
-          target="_blank" rel="noopener noreferrer">Release notes</a>
+      <div class="hero-buttons">
+        <a class="btn btn-primary" href="#downloads">Download PyClicker</a>
+        <a class="btn btn-secondary" href="https://github.com/CoreSecFrame/PyClicker/releases">Release notes</a>
       </div>
     </div>
 
-    <div class="hero-image">
+    <div class="hero-image" aria-hidden="true">
       <div class="animation-container">
         <div class="gear gear-1"><i class="fas fa-cog"></i></div>
         <div class="gear gear-2"><i class="fas fa-cog"></i></div>
@@ -47,23 +43,99 @@
     </div>
   </header>
 
+  <section id="downloads" class="downloads" aria-labelledby="downloads-title">
+    <h2 id="downloads-title">Download PyClicker Free</h2>
+    <p class="download-intro">Choose the package for your operating system and processor.</p>
+    <div class="download-grid">
+      <article class="download-card">
+        <h3><i class="fab fa-windows" aria-hidden="true"></i> Windows</h3>
+        <p>Open the downloaded executable.</p>
+        <ul class="download-list">
+          <li data-asset="PyClicker.-.Free.exe">
+            <strong>Windows x64</strong>
+            <div class="download-links">
+              <a class="btn btn-primary" data-download
+                href="https://github.com/CoreSecFrame/PyClicker/releases/download/v1.2.0-free/PyClicker.-.Free.exe"
+                aria-label="Download PyClicker for Windows x64">Download .exe</a>
+              <a data-release href="https://github.com/CoreSecFrame/PyClicker/releases/tag/v1.2.0-free">v1.2.0-free</a>
+              <a data-checksums hidden>SHA-256</a>
+            </div>
+            <span class="download-status" data-status hidden></span>
+          </li>
+        </ul>
+      </article>
+      <article class="download-card">
+        <h3><i class="fab fa-linux" aria-hidden="true"></i> Linux</h3>
+        <p>Use an X11/Xorg desktop session. Extract the archive and run <code>./PyClicker/PyClicker</code>.</p>
+        <ul class="download-list">
+          <li data-asset="PyClicker-linux-x64.tar.gz">
+            <strong>Linux x64</strong>
+            <div class="download-links">
+              <a class="btn btn-primary" data-download hidden>Download .tar.gz</a>
+              <a data-release href="https://github.com/CoreSecFrame/PyClicker/releases">View releases</a>
+              <a data-checksums hidden>SHA-256</a>
+            </div>
+            <span class="download-status" data-status hidden></span>
+          </li>
+          <li data-asset="PyClicker-linux-arm64.tar.gz">
+            <strong>Linux ARM64</strong>
+            <div class="download-links">
+              <a class="btn btn-primary" data-download hidden>Download .tar.gz</a>
+              <a data-release href="https://github.com/CoreSecFrame/PyClicker/releases">View releases</a>
+              <a data-checksums hidden>SHA-256</a>
+            </div>
+            <span class="download-status" data-status hidden></span>
+          </li>
+        </ul>
+      </article>
+      <article class="download-card">
+        <h3><i class="fab fa-apple" aria-hidden="true"></i> macOS</h3>
+        <p>Requires macOS 15 or later. Move the app to Applications and grant Input Monitoring and Accessibility permissions.</p>
+        <ul class="download-list">
+          <li data-asset="PyClicker-macos-x64.zip">
+            <strong>macOS Intel (x64)</strong>
+            <div class="download-links">
+              <a class="btn btn-primary" data-download hidden>Download .zip</a>
+              <a data-release href="https://github.com/CoreSecFrame/PyClicker/releases">View releases</a>
+              <a data-checksums hidden>SHA-256</a>
+            </div>
+            <span class="download-status" data-status hidden></span>
+          </li>
+          <li data-asset="PyClicker-macos-arm64.zip">
+            <strong>macOS Apple Silicon (ARM64)</strong>
+            <div class="download-links">
+              <a class="btn btn-primary" data-download hidden>Download .zip</a>
+              <a data-release href="https://github.com/CoreSecFrame/PyClicker/releases">View releases</a>
+              <a data-checksums hidden>SHA-256</a>
+            </div>
+            <span class="download-status" data-status hidden></span>
+          </li>
+        </ul>
+      </article>
+    </div>
+    <p class="download-help">
+      <a href="https://github.com/CoreSecFrame/PyClicker#download">Installation guide</a>
+      <a href="https://github.com/CoreSecFrame/PyClicker/releases">All releases and prereleases</a>
+    </p>
+  </section>
+
   <section id="features" class="features">
     <h2>Core Features</h2>
     <div class="feature-grid">
       <div class="card">
         <div class="card-icon">⚙️</div>
         <h3>Automation</h3>
-        <p>Create macros easily, loops, and add scheduling to automate your repetitive tasks.</p>
+        <p>Control playback speed, repeat macros, and schedule them to run at a specific time or on startup.</p>
       </div>
       <div class="card">
         <div class="card-icon">🎯</div>
-        <h3>Precision</h3>
-        <p>Utilize screen coordinates and keyboard combinations to capture all commands.</p>
+        <h3>Global recording</h3>
+        <p>Press F6 to record mouse motion, clicks, scrolling, and keyboard input. Press F7 to play the macro.</p>
       </div>
       <div class="card">
         <div class="card-icon">✨</div>
-        <h3>Intuitive Interface</h3>
-        <p>A user-friendly design that makes it simple to record, edit, and execute macros in minutes.</p>
+        <h3>Workflow designer</h3>
+        <p>Combine macros with conditions, loops, delays, and variables. Transfer saved macros and workflows as JSON.</p>
       </div>
     </div>
   </section>
@@ -81,7 +153,7 @@
       <div class="card">
         <div class="card-icon">🐍</div>
         <h3>Python Version</h3>
-        <p>The main PyClicker automation engine written in Python for flexibility and portability.</p>
+        <p>Explore the original Python edition of the macro recorder.</p>
         <a href="https://github.com/CoreSecFrame/PyClicker/tree/main/code/python_ver" class="btn btn-primary" target="_blank">View Source</a>
       </div>
       <div class="card">
@@ -113,7 +185,7 @@
       <div class="step">
         <div class="step-number">2</div>
         <h3>Edit & Customize</h3>
-        <p>Fine-tune your macro. Adjust timings, add loops, or insert custom commands with our powerful editor.</p>
+        <p>Set playback speed and loop count, or add the macro to a workflow.</p>
       </div>
       <div class="step-arrow">→</div>
       <div class="step">
@@ -162,8 +234,6 @@
     <p>© 2026 PyClicker | Open Source Project</p>
   </footer>
 
-  <script src="script.js"></script>
-
   <!-- Overlays -->
   <div id="privacy-overlay" class="overlay">
     <div class="overlay-content">
@@ -183,6 +253,7 @@
         it under the terms of its license.</p>
     </div>
   </div>
+  <script src="script.js"></script>
 </body>
 
 </html>

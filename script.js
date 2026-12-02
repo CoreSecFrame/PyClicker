@@ -1,92 +1,70 @@
-// Show sections on scroll
-const sections = document.querySelectorAll('section');
-const showOnScroll = () => {
-  const triggerBottom = window.innerHeight * 0.85;
-  sections.forEach(sec => {
-    const boxTop = sec.getBoundingClientRect().top;
-    if (boxTop < triggerBottom) {
-      sec.classList.add('visible');
+const releaseRepo = 'https://github.com/CoreSecFrame/PyClicker/releases';
+const releasesApi = 'https://api.github.com/repos/CoreSecFrame/PyClicker/releases?per_page=30';
 
-      // Staggered animation for cards
-      const cards = sec.querySelectorAll('.card, .testimonial-card, .pricing-card');
-      cards.forEach((card, index) => {
-        setTimeout(() => {
-          card.style.opacity = '1';
-          card.style.transform = 'translateY(0)';
-        }, index * 150);
-      });
-    }
-  });
-};
-window.addEventListener('scroll', showOnScroll);
-window.addEventListener('load', showOnScroll);
+function releaseAsset(release, name) {
+  return release.assets.find(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0);
+}
 
-// Smooth scroll for navigation
-document.querySelectorAll('.nav-links a').forEach(anchor => {
-  anchor.addEventListener('click', e => {
-    e.preventDefault();
-    const target = document.querySelector(anchor.getAttribute('href'));
-    target.scrollIntoView({ behavior: 'smooth' });
-  });
-});
-
-// Collapsible section
-document.querySelectorAll('.collapsible-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const content = btn.closest('.pro-features').querySelector('.collapsible-content');
-    if (content.style.display === 'block') {
-      content.style.display = 'none';
-      btn.innerHTML = 'View Details ▾';
-    } else {
-      content.style.display = 'block';
-      btn.innerHTML = 'Hide Details ▴';
-    }
-  });
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-  // Abrir overlays genéricos por data-overlay
-  document.querySelectorAll('[data-overlay]').forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      const overlayId = link.getAttribute('data-overlay');
-      const overlay = document.getElementById(overlayId);
-      if (overlay) overlay.classList.add('show');
-    });
-  });
-
-  // Abrir overlay de compra con botón específico
-  const buyBtn = document.getElementById("buyBtn");
-  const buyOverlay = document.getElementById("buyOverlay");
-  if (buyBtn && buyOverlay) {
-    buyBtn.addEventListener("click", () => buyOverlay.classList.add("show"));
+async function updateDownloads() {
+  let releases;
+  try {
+    const response = await fetch(releasesApi);
+    if (!response.ok) return;
+    releases = await response.json();
+  } catch {
+    return;
   }
+  if (!Array.isArray(releases)) return;
 
-  // Cerrar overlays al hacer clic en botón de cerrar o en el fondo
-  document.querySelectorAll('.overlay').forEach(overlay => {
-    // Clic en fondo
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) overlay.classList.remove('show');
-    });
+  const stableReleases = releases
+    .filter(release => !release.draft && !release.prerelease && release.published_at && Array.isArray(release.assets))
+    .sort((left, right) => Date.parse(right.published_at) - Date.parse(left.published_at));
 
-    // Clic en botón de cerrar
-    const closeBtn = overlay.querySelector('.close-btn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        overlay.classList.remove('show');
-      });
+  for (const row of document.querySelectorAll('[data-asset]')) {
+    const name = row.dataset.asset;
+    const download = row.querySelector('[data-download]');
+    const release = stableReleases.find(candidate => releaseAsset(candidate, name));
+    if (!release) {
+      if (download.hidden) {
+        const status = row.querySelector('[data-status]');
+        status.textContent = 'No stable package published yet.';
+        status.hidden = false;
+      }
+      continue;
     }
-  });
 
-  // Agregar ID único al campo custom de PayPal en overlay de compra
-  const paypalForm = document.getElementById("paypalOverlayForm");
-  if (paypalForm) {
-    paypalForm.addEventListener("submit", () => {
-      const email = document.getElementById("overlayEmail").value.trim();
-      const key = document.getElementById("overlayKey").value.trim();
-      const uniqueId = "pyc-" + Date.now();
-      document.getElementById("customFieldOverlay").value = `${uniqueId}|${email}|${key}`;
-    });
+    const tag = encodeURIComponent(release.tag_name);
+    download.href = `${releaseRepo}/download/${tag}/${name}`;
+    download.setAttribute('aria-label', `Download PyClicker for ${row.querySelector('strong').textContent}`);
+    download.hidden = false;
+
+    const notes = row.querySelector('[data-release]');
+    notes.href = `${releaseRepo}/tag/${tag}`;
+    notes.textContent = release.tag_name;
+
+    if (releaseAsset(release, 'SHA256SUMS.txt')) {
+      const checksums = row.querySelector('[data-checksums]');
+      checksums.href = `${releaseRepo}/download/${tag}/SHA256SUMS.txt`;
+      checksums.hidden = false;
+    }
   }
-});
+}
+
+for (const link of document.querySelectorAll('[data-overlay]')) {
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    document.getElementById(link.dataset.overlay)?.classList.add('show');
+  });
+}
+
+for (const overlay of document.querySelectorAll('.overlay')) {
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) overlay.classList.remove('show');
+  });
+  overlay.querySelector('.close-btn')?.addEventListener('click', event => {
+    event.preventDefault();
+    overlay.classList.remove('show');
+  });
+}
+
+updateDownloads();

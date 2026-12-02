@@ -21,40 +21,88 @@ concurrency:
   group: pyclicker-release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  RELEASE_ASSETS: PyClicker.-.Free.exe PyClicker-linux-x64.tar.gz PyClicker-linux-arm64.tar.gz PyClicker-macos-x64.zip PyClicker-macos-arm64.zip
+
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      complete: ${{ steps.release.outputs.complete }}
+    steps:
+      - name: Check release and existing downloads
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: |
+          release_id=${RELEASE_ID:-$(gh release view --json databaseId --jq .databaseId -- "$TAG")}
+          release=$(gh api "repos/$GH_REPO/releases/$release_id")
+          if ! jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$release" >/dev/null; then
+            echo '::error::The release no longer matches the tag that triggered this run.'
+            exit 1
+          fi
+          if jq -e --arg names "$RELEASE_ASSETS SHA256SUMS.txt" '
+            ($names | split(" ")) - [.assets[] | select(.state == "uploaded" and .size > 0) | .name] | length == 0
+          ' <<< "$release" >/dev/null; then
+            echo 'complete=true' >> "$GITHUB_OUTPUT"
+            echo 'All release assets are already available.'
+          elif jq -e '.immutable == true' <<< "$release" >/dev/null; then
+            echo '::error::This immutable release is missing assets. Run the workflow against a draft before publishing a new release.'
+            exit 1
+          else
+            echo 'complete=false' >> "$GITHUB_OUTPUT"
+          fi
+
   build:
-    if: github.event.release.immutable != true
+    needs: prepare
+    if: needs.prepare.outputs.complete == 'false'
     uses: ./.github/workflows/build.yml
     with:
       tag: ${{ github.event.release.tag_name || inputs.tag }}
 
   upload:
-    needs: build
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build.result == 'success' || (needs.prepare.outputs.complete == 'true' && inputs.publish_draft)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
+        if: needs.build.result == 'success'
         with:
           pattern: pyclicker-*
           path: artifacts
           merge-multiple: true
 
       - name: Upload packages and checksums to the release
+        if: needs.build.result == 'success'
         working-directory: artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
-          PUBLISH_DRAFT: ${{ inputs.publish_draft || false }}
         run: |
-          assets=(PyClicker.-.Free.exe PyClicker-linux-x64.tar.gz PyClicker-linux-arm64.tar.gz PyClicker-macos-x64.zip PyClicker-macos-arm64.zip)
+          read -r -a assets <<< "$RELEASE_ASSETS"
           sha256sum "${assets[@]}" > SHA256SUMS.txt
-          gh release view -- "$TAG" >/dev/null
           gh release upload --clobber -- "$TAG" "${assets[@]}"
           gh release upload --clobber -- "$TAG" SHA256SUMS.txt
-          if [[ "$PUBLISH_DRAFT" == true ]] && [[ "$(gh release view --json isDraft --jq .isDraft -- "$TAG")" == true ]]; then
+
+      - name: Publish the prepared draft
+        if: inputs.publish_draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          draft=$(gh release view --json isDraft --jq .isDraft -- "$TAG")
+          if [[ "$draft" == true ]]; then
             gh release edit --draft=false -- "$TAG"
           fi
