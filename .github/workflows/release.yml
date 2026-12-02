@@ -58,12 +58,17 @@ jobs:
 
           release_id=${RELEASE_ID:-$(find_release_id)}
           if [[ -z "$release_id" ]]; then
-            gh release create --verify-tag --draft --generate-notes --title "PyClicker Free ${TAG%-free}" -- "$TAG"
-            release_id=$(find_release_id)
+            encoded_tag=$(jq -rn --arg tag "$TAG" '$tag | @uri')
+            gh api "repos/$GH_REPO/git/ref/tags/$encoded_tag" --silent
+            release=$(gh api --method POST "repos/$GH_REPO/releases" \
+              -f tag_name="$TAG" -f name="PyClicker Free ${TAG%-free}" \
+              -F draft=true -F generate_release_notes=true)
+            release_id=$(jq -er '.id' <<< "$release")
+          else
+            release=$(gh api "repos/$GH_REPO/releases/$release_id")
           fi
           echo "id=$release_id" >> "$GITHUB_OUTPUT"
 
-          release=$(gh api "repos/$GH_REPO/releases/$release_id")
           if ! jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$release" >/dev/null; then
             echo '::error::The release no longer matches the tag that triggered this run.'
             exit 1
