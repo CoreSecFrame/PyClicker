@@ -1,12 +1,16 @@
 name: Publish PyClicker Free binaries
 
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-free'
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag of the GitHub release or draft
+        description: Existing Git tag to release
         required: true
         type: string
       publish_draft:
@@ -18,23 +22,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: pyclicker-release-${{ github.event.release.tag_name || inputs.tag }}
+  group: pyclicker-release-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
   RELEASE_ASSETS: PyClicker.-.Free.exe PyClicker-linux-x64.tar.gz PyClicker-linux-arm64.tar.gz PyClicker-macos-x64.zip PyClicker-macos-arm64.zip
+  COMPLETE_RELEASE: >-
+    .tag_name == $tag and
+    ((($names | split(" ")) - [.assets[] | select(.state == "uploaded" and .size > 0) | .name]) | length == 0)
 
 jobs:
   prepare:
+    if: github.event_name != 'push' || github.event.created
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     outputs:
       complete: ${{ steps.release.outputs.complete }}
+      id: ${{ steps.release.outputs.id }}
     steps:
-      - name: Check release and existing downloads
+      - name: Find or create a release draft
         id: release
         shell: bash
         env:
@@ -42,15 +51,24 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_ID: ${{ github.event.release.id }}
         run: |
-          release_id=${RELEASE_ID:-$(gh release view --json databaseId --jq .databaseId -- "$TAG")}
+          find_release_id() {
+            gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp |
+              jq -r --arg tag "$TAG" 'first(.[][] | select(.tag_name == $tag) | .id) // empty'
+          }
+
+          release_id=${RELEASE_ID:-$(find_release_id)}
+          if [[ -z "$release_id" ]]; then
+            gh release create --verify-tag --draft --generate-notes --title "PyClicker Free ${TAG%-free}" -- "$TAG"
+            release_id=$(find_release_id)
+          fi
+          echo "id=$release_id" >> "$GITHUB_OUTPUT"
+
           release=$(gh api "repos/$GH_REPO/releases/$release_id")
           if ! jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$release" >/dev/null; then
             echo '::error::The release no longer matches the tag that triggered this run.'
             exit 1
           fi
-          if jq -e --arg names "$RELEASE_ASSETS SHA256SUMS.txt" '
-            ($names | split(" ")) - [.assets[] | select(.state == "uploaded" and .size > 0) | .name] | length == 0
-          ' <<< "$release" >/dev/null; then
+          if jq -e --arg tag "$TAG" --arg names "$RELEASE_ASSETS SHA256SUMS.txt" "$COMPLETE_RELEASE" <<< "$release" >/dev/null; then
             echo 'complete=true' >> "$GITHUB_OUTPUT"
             echo 'All release assets are already available.'
           elif jq -e '.immutable == true' <<< "$release" >/dev/null; then
@@ -65,11 +83,14 @@ jobs:
     if: needs.prepare.outputs.complete == 'false'
     uses: ./.github/workflows/build.yml
     with:
-      tag: ${{ github.event.release.tag_name || inputs.tag }}
+      tag: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
 
   upload:
     needs: [prepare, build]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build.result == 'success' || (needs.prepare.outputs.complete == 'true' && inputs.publish_draft)) }}
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (needs.build.result == 'success' ||
+      (needs.prepare.outputs.complete == 'true' && (github.event_name == 'push' || inputs.publish_draft))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -95,14 +116,19 @@ jobs:
           gh release upload --clobber -- "$TAG" "${assets[@]}"
           gh release upload --clobber -- "$TAG" SHA256SUMS.txt
 
-      - name: Publish the prepared draft
-        if: inputs.publish_draft
+      - name: Verify the release and publish the draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.prepare.outputs.id }}
+          PUBLISH_DRAFT: ${{ github.event_name == 'push' || inputs.publish_draft }}
         run: |
-          draft=$(gh release view --json isDraft --jq .isDraft -- "$TAG")
-          if [[ "$draft" == true ]]; then
-            gh release edit --draft=false -- "$TAG"
+          release=$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")
+          if ! jq -e --arg tag "$TAG" --arg names "$RELEASE_ASSETS SHA256SUMS.txt" "$COMPLETE_RELEASE" <<< "$release" >/dev/null; then
+            echo '::error::The release is missing one or more uploaded packages or the checksum file.'
+            exit 1
+          fi
+          if [[ "$PUBLISH_DRAFT" == true ]] && jq -e '.draft' <<< "$release" >/dev/null; then
+            gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -F draft=false --jq .html_url
           fi

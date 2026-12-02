@@ -25,8 +25,8 @@ To transfer existing Windows macros and workflows, copy `%APPDATA%\PyClickerReco
 - Windows Free uses WinForms in `code/pyclicker_free`. Linux and macOS use Avalonia in `code/pyclicker_desktop` and share the Free edition's macro and workflow models and workflow engine.
 - Build the native Linux or macOS download with `code/pyclicker_desktop/packaging/package.sh <rid> artifacts`. Select `linux-x64`, `linux-arm64`, `osx-x64`, or `osx-arm64` and build on the corresponding operating system with the .NET 10 SDK. macOS packaging uses the system signing and bundle tools.
 - **Build PyClicker Free** packages all five targets on pull requests and can also be run manually from Actions. The resulting packages are available as workflow artifacts.
-- When a release or prerelease is published, **Publish PyClicker Free binaries** checks its attachments. If it needs packages, it builds the release tag and uploads all five packages plus `SHA256SUMS.txt` after the matrix succeeds.
-- To make the packages available as soon as the release goes live, push a tag containing the build and release workflows, create a draft for that tag, and run **Publish PyClicker Free binaries** with **Publish the draft after all files have uploaded** selected. Use this sequence for immutable releases. Leave the option off to prepare a draft for manual publication.
+- Push a new version tag in the form `vX.Y.Z-free` or `vX.Y.Z` to release PyClicker Free. **Publish PyClicker Free binaries** creates a draft, builds the tagged source, uploads all five packages and `SHA256SUMS.txt`, and publishes the draft once the files are available.
+- A release or prerelease published directly on GitHub also triggers the workflow to fill in missing assets on editable releases. For manual control, run **Publish PyClicker Free binaries** from Actions with an existing Git tag. Select **Publish the draft after all files have uploaded** to publish automatically, or leave it off to prepare the draft for later.
 
 ## Website
 
